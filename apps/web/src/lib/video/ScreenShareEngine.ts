@@ -192,7 +192,17 @@ export class ScreenShareEngine {
     this.outgoingPeers.set(viewerId, bundle);
 
     for (const track of this.localStream.getTracks()) {
-      pc.addTrack(track, this.localStream);
+      if (track.kind === 'video' && 'contentHint' in track) {
+        track.contentHint = 'motion';
+      }
+      const sender = pc.addTrack(track, this.localStream);
+      if (track.kind === 'video') {
+        const params = sender.getParameters();
+        params.encodings = params.encodings?.length ? params.encodings : [{}];
+        params.encodings[0].maxBitrate = 4_500_000;
+        params.degradationPreference = 'maintain-resolution';
+        sender.setParameters(params).catch(() => {});
+      }
     }
 
     pc.onicecandidate = (ev) => {
@@ -212,6 +222,12 @@ export class ScreenShareEngine {
 
     try {
       const offer = await pc.createOffer();
+      if (offer.sdp) {
+        offer.sdp = offer.sdp.replace(
+          /(a=fmtp:111 [^\r\n]+)/g,
+          '$1;stereo=1;sprop-stereo=1;maxaveragebitrate=128000;cbr=0',
+        );
+      }
       await pc.setLocalDescription(offer);
       if (pc.localDescription) {
         this.socket.emit('screenshare:offer', {

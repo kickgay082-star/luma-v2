@@ -707,10 +707,10 @@ function MediaDrawerContent({
                     className="max-h-40 w-full rounded-lg bg-black"
                     onPlay={(ev) => {
                       const v = ev.currentTarget as HTMLVideoElement & {
-                        captureStream?: () => MediaStream;
-                        mozCaptureStream?: () => MediaStream;
+                        captureStream?: (fps?: number) => MediaStream;
+                        mozCaptureStream?: (fps?: number) => MediaStream;
                       };
-                      const stream = v.captureStream?.() || v.mozCaptureStream?.();
+                      const stream = v.captureStream?.(30) || v.mozCaptureStream?.(30);
                       if (stream && !isLocalScreenSharer) {
                         onStartLocalVideoStream(stream, localFileName);
                       }
