@@ -135,7 +135,14 @@ export function TheaterVideoOverlay({
     el.muted = isLocalScreenSharer;
     el.volume = Math.max(0, Math.min(1, screenVolume));
     el.play().catch(() => {});
-  }, [hasScreenShare, screenShareStream, isLocalScreenSharer, screenVolume]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasScreenShare, screenShareStream, isLocalScreenSharer]);
+
+  useEffect(() => {
+    const el = shareVideoRef.current;
+    if (!hasScreenShare || !el) return;
+    el.volume = Math.max(0, Math.min(1, screenVolume));
+  }, [hasScreenShare, screenVolume]);
 
   useEffect(() => {
     const onFsChange = () => setNativeFullscreen(Boolean(document.fullscreenElement));

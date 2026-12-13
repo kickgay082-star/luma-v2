@@ -199,9 +199,16 @@ export class ScreenShareEngine {
       if (track.kind === 'video') {
         const params = sender.getParameters();
         params.encodings = params.encodings?.length ? params.encodings : [{}];
-        params.encodings[0].maxBitrate = 8_000_000;
-        params.encodings[0].maxFramerate = 60;
-        params.degradationPreference = 'maintain-framerate';
+        // 2.5 Mbps @ 30fps avoids saturating home upload (which causes macroblocking & audio drops)
+        params.encodings[0].maxBitrate = 2_500_000;
+        params.encodings[0].maxFramerate = 30;
+        params.degradationPreference = 'balanced';
+        sender.setParameters(params).catch(() => {});
+      } else if (track.kind === 'audio') {
+        const params = sender.getParameters();
+        params.encodings = params.encodings?.length ? params.encodings : [{}];
+        params.encodings[0].maxBitrate = 96_000;
+        params.encodings[0].priority = 'high';
         sender.setParameters(params).catch(() => {});
       }
     }
@@ -224,10 +231,17 @@ export class ScreenShareEngine {
     try {
       const offer = await pc.createOffer();
       if (offer.sdp) {
-        offer.sdp = offer.sdp.replace(
-          /(a=fmtp:111 [^\r\n]+)/g,
-          '$1;stereo=1;sprop-stereo=1;maxaveragebitrate=128000;cbr=0',
-        );
+        const opusMatch = offer.sdp.match(/a=rtpmap:(\d+) opus\/48000\/2/i);
+        if (opusMatch?.[1]) {
+          const pt = opusMatch[1];
+          const fmtpRe = new RegExp(`(a=fmtp:${pt} [^\\r\\n]+)`, 'g');
+          offer.sdp = offer.sdp.replace(fmtpRe, (line) => {
+            const extras = ['useinbandfec=1', 'stereo=1', 'sprop-stereo=1', 'maxaveragebitrate=96000', 'usedtx=0']
+              .filter((p) => !line.includes(p.split('=')[0]))
+              .join(';');
+            return extras ? `${line};${extras}` : line;
+          });
+        }
       }
       await pc.setLocalDescription(offer);
       if (pc.localDescription) {

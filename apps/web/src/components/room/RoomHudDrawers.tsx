@@ -731,7 +731,7 @@ function MediaDrawerContent({
                         captureStream?: (fps?: number) => MediaStream;
                         mozCaptureStream?: (fps?: number) => MediaStream;
                       };
-                      const stream = v.captureStream?.(60) || v.mozCaptureStream?.(60);
+                      const stream = v.captureStream?.(30) || v.mozCaptureStream?.(30);
                       if (stream && !isLocalScreenSharer) {
                         onStartLocalVideoStream(stream, localFileName);
                       }

@@ -106,7 +106,7 @@ export function CinemaScreen3D({
 
   const hasScreenShare = !suspended && Boolean(screenShareStream);
 
-  // Live Screen / Tab Share VideoTexture
+  // Live Screen / Tab Share VideoTexture (never recreate element on volume changes!)
   useEffect(() => {
     if (!hasScreenShare || !screenShareStream) return;
     const el = document.createElement('video');
@@ -126,7 +126,17 @@ export function CinemaScreen3D({
       el.srcObject = null;
       setVideoEl(null);
     };
-  }, [hasScreenShare, screenShareStream, isLocalScreenSharer, screenVolume]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasScreenShare, screenShareStream, isLocalScreenSharer]);
+
+  // Smoothly update volume without tearing down the active WebRTC video/audio element
+  useEffect(() => {
+    if (!videoEl || !hasScreenShare) return;
+    videoEl.volume = Math.max(0, Math.min(1, screenVolume));
+    if (screenVolume > 0 && !isLocalScreenSharer && !mutedPrompt) {
+      videoEl.muted = false;
+    }
+  }, [videoEl, hasScreenShare, screenVolume, isLocalScreenSharer, mutedPrompt]);
 
   // Native/HLS video element lifecycle for MP4, HLS, IPTV
   const isNativeOrHls =
