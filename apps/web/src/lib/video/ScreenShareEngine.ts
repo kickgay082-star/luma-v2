@@ -143,6 +143,30 @@ export class ScreenShareEngine {
     }
   }
 
+  /**
+   * Streams a local <video> element's captureStream() directly to room peers via WebRTC
+   * without uploading large MP4 files to any server.
+   */
+  startFromMediaStream(
+    stream: MediaStream,
+    remotePlayerIds: string[],
+  ): MediaStream | null {
+    try {
+      this.stopSharingInternal(false);
+      this.localStream = stream;
+      const videoTrack = stream.getVideoTracks()[0];
+      if (videoTrack) {
+        videoTrack.onended = () => {
+          this.stopSharing();
+        };
+      }
+      this.syncViewers(remotePlayerIds);
+      return stream;
+    } catch {
+      return null;
+    }
+  }
+
   syncViewers(remotePlayerIds: string[]): void {
     if (!this.localStream) return;
     const activeSet = new Set(remotePlayerIds.filter((id) => id !== this.localPlayerId));

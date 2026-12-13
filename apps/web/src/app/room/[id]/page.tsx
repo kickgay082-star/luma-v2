@@ -1721,6 +1721,26 @@ export default function RoomPage() {
           setDrawer('none');
           setBrowserOpen(true);
         }}
+        onStartLocalVideoStream={(stream, fileName) => {
+          const engine = screenShareEngineRef.current;
+          const sock = socketRef.current;
+          if (!engine || !sock) return;
+          const viewerIds = Object.keys(useLumaStore.getState().players);
+          sock.emit('screenshare:start', (res) => {
+            if (!res?.ok) {
+              showNotice(res?.error || 'Yerel video yayını başlatılamadı.');
+              return;
+            }
+            const started = engine.startFromMediaStream(stream, viewerIds);
+            if (!started) {
+              sock.emit('screenshare:stop');
+              showNotice('Tarayıcı bu video akışını yakalayamadı.');
+              return;
+            }
+            setScreenShareStream(started);
+            showNotice(`Bilgisayardan canlı yayın başladı: ${fileName}`);
+          });
+        }}
         queue={queue}
         chatHistory={chatHistory}
         onLoadVideo={(p) =>

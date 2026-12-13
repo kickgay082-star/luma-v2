@@ -65,6 +65,7 @@ interface RoomHudDrawersProps {
   isLocalScreenSharer?: boolean;
   onToggleScreenShare?: () => void;
   onOpenWebBrowser?: () => void;
+  onStartLocalVideoStream?: (stream: MediaStream, fileName: string) => void;
   queue: QueueItem[];
   chatHistory: ChatMessage[];
   onLoadVideo: (payload: {
@@ -123,6 +124,7 @@ export function RoomHudDrawers({
   isLocalScreenSharer = false,
   onToggleScreenShare,
   onOpenWebBrowser,
+  onStartLocalVideoStream,
   queue,
   chatHistory,
   onLoadVideo,
@@ -175,6 +177,7 @@ export function RoomHudDrawers({
             isLocalScreenSharer={isLocalScreenSharer}
             onToggleScreenShare={onToggleScreenShare}
             onOpenWebBrowser={onOpenWebBrowser}
+            onStartLocalVideoStream={onStartLocalVideoStream}
             queue={queue}
             onLoadVideo={onLoadVideo}
             onAddQueue={onAddQueue}
@@ -235,6 +238,7 @@ function MediaDrawerContent({
   isLocalScreenSharer = false,
   onToggleScreenShare,
   onOpenWebBrowser,
+  onStartLocalVideoStream,
   queue,
   onLoadVideo,
   onAddQueue,
@@ -249,6 +253,7 @@ function MediaDrawerContent({
   isLocalScreenSharer?: boolean;
   onToggleScreenShare?: () => void;
   onOpenWebBrowser?: () => void;
+  onStartLocalVideoStream?: (stream: MediaStream, fileName: string) => void;
   queue: QueueItem[];
   onLoadVideo: RoomHudDrawersProps['onLoadVideo'];
   onAddQueue: RoomHudDrawersProps['onAddQueue'];
@@ -265,6 +270,8 @@ function MediaDrawerContent({
   const [resolvedItems, setResolvedItems] = useState<
     Array<{ title: string; url: string; sourceType: VideoSourceType; quality?: string }>
   >([]);
+  const [localFileUrl, setLocalFileUrl] = useState<string | null>(null);
+  const [localFileName, setLocalFileName] = useState<string>('');
   const [playlists, setPlaylists] = useState<IptvPlaylist[]>([]);
   const [favorites, setFavorites] = useState<IptvChannel[]>([]);
   const [selectedPlaylistId, setSelectedPlaylistId] = useState<string>('');
@@ -660,6 +667,60 @@ function MediaDrawerContent({
                 <Globe className="h-3.5 w-3.5" />
                 <span>Site İçi Tarayıcıyı Aç</span>
               </button>
+            </div>
+          )}
+
+          {/* Local MP4 / WebM Direct P2P Streamer (No Server Upload Limit!) */}
+          {onStartLocalVideoStream && (
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/[0.07] p-3">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-white">
+                <Film className="h-3.5 w-3.5 text-emerald-400" />
+                Bilgisayardan Video Aç (1.5 GB+ MP4 / WebM)
+              </p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-400">
+                Büyük dosyayı sunucuya yüklemeden doğrudan bilgisayarından oynat ve odadaki herkese canlı izlet.
+              </p>
+              <label className="mt-2.5 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-500 py-2 text-xs font-semibold text-black transition hover:bg-emerald-400">
+                <Film className="h-3.5 w-3.5" />
+                <span>{localFileName ? `Değiştir: ${localFileName}` : 'Bilgisayardan MP4 Seç'}</span>
+                <input
+                  type="file"
+                  accept="video/mp4,video/webm,video/quicktime,video/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    if (localFileUrl) URL.revokeObjectURL(localFileUrl);
+                    const url = URL.createObjectURL(file);
+                    setLocalFileUrl(url);
+                    setLocalFileName(file.name);
+                  }}
+                />
+              </label>
+
+              {localFileUrl && (
+                <div className="mt-2.5 space-y-1.5">
+                  <video
+                    src={localFileUrl}
+                    controls
+                    playsInline
+                    className="max-h-40 w-full rounded-lg bg-black"
+                    onPlay={(ev) => {
+                      const v = ev.currentTarget as HTMLVideoElement & {
+                        captureStream?: () => MediaStream;
+                        mozCaptureStream?: () => MediaStream;
+                      };
+                      const stream = v.captureStream?.() || v.mozCaptureStream?.();
+                      if (stream && !isLocalScreenSharer) {
+                        onStartLocalVideoStream(stream, localFileName);
+                      }
+                    }}
+                  />
+                  <p className="text-[10px] text-emerald-300">
+                    Oynat tuşuna bastığında video 3D perdeye aktarılır; buradan ileri/geri sarabilirsin.
+                  </p>
+                </div>
+              )}
             </div>
           )}
 
