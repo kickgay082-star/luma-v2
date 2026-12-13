@@ -50,6 +50,12 @@ import {
   MonitorUp,
 } from 'lucide-react';
 import { useLumaStore } from '@/stores/useLumaStore';
+import {
+  BUILTIN_READY_MOVIES,
+  loadCustomReadyMovies,
+  ReadyMovieItem,
+  saveCustomReadyMovies,
+} from '@/lib/media/readyMovies';
 
 export type ActiveDrawer = 'none' | 'media' | 'social' | 'customize' | 'admin' | 'settings';
 
@@ -261,7 +267,12 @@ function MediaDrawerContent({
   onPlayNextQueue: RoomHudDrawersProps['onPlayNextQueue'];
   onToggleHostLock: RoomHudDrawersProps['onToggleHostLock'];
 }) {
-  const [tab, setTab] = useState<'url' | 'queue' | 'iptv'>('url');
+  const [tab, setTab] = useState<'url' | 'movies' | 'queue' | 'iptv'>('url');
+  const [customMovies, setCustomMovies] = useState<ReadyMovieItem[]>(() =>
+    loadCustomReadyMovies(),
+  );
+  const [newMovieTitle, setNewMovieTitle] = useState('');
+  const [newMovieUrl, setNewMovieUrl] = useState('');
   const [mediaUrl, setMediaUrl] = useState('');
   const [mediaTitle, setMediaTitle] = useState('');
   const [sourceKind, setSourceKind] = useState<VideoSourceType | 'web'>('youtube');
@@ -448,21 +459,31 @@ function MediaDrawerContent({
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-1 rounded-xl border border-white/[0.07] bg-[#090A0F] p-1">
+      <div className="grid grid-cols-4 gap-1 rounded-xl border border-white/[0.07] bg-[#090A0F] p-1">
         <button
           type="button"
           onClick={() => setTab('url')}
-          className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-medium transition ${
+          className={`flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-medium transition ${
             tab === 'url' ? 'bg-[#7C5CFF] text-white' : 'text-zinc-400 hover:text-white'
           }`}
         >
           <Tv className="h-3.5 w-3.5" />
-          <span>URL / Video</span>
+          <span>URL</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('movies')}
+          className={`flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-medium transition ${
+            tab === 'movies' ? 'bg-[#7C5CFF] text-white' : 'text-zinc-400 hover:text-white'
+          }`}
+        >
+          <Film className="h-3.5 w-3.5" />
+          <span>Filmler</span>
         </button>
         <button
           type="button"
           onClick={() => setTab('queue')}
-          className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-medium transition ${
+          className={`flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-medium transition ${
             tab === 'queue' ? 'bg-[#7C5CFF] text-white' : 'text-zinc-400 hover:text-white'
           }`}
         >
@@ -472,7 +493,7 @@ function MediaDrawerContent({
         <button
           type="button"
           onClick={() => setTab('iptv')}
-          className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-medium transition ${
+          className={`flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-medium transition ${
             tab === 'iptv' ? 'bg-[#7C5CFF] text-white' : 'text-zinc-400 hover:text-white'
           }`}
         >
@@ -710,7 +731,7 @@ function MediaDrawerContent({
                         captureStream?: (fps?: number) => MediaStream;
                         mozCaptureStream?: (fps?: number) => MediaStream;
                       };
-                      const stream = v.captureStream?.(30) || v.mozCaptureStream?.(30);
+                      const stream = v.captureStream?.(60) || v.mozCaptureStream?.(60);
                       if (stream && !isLocalScreenSharer) {
                         onStartLocalVideoStream(stream, localFileName);
                       }
@@ -734,6 +755,129 @@ function MediaDrawerContent({
               <span>Aktif Ekran Yayınını Durdur ({screenShareActive ? screenShareName || 'Aktif' : ''})</span>
             </button>
           )}
+        </div>
+      )}
+
+      {tab === 'movies' && (
+        <div className="space-y-3">
+          <div className="rounded-xl border border-[#7C5CFF]/30 bg-[#7C5CFF]/[0.08] p-3 text-xs">
+            <p className="font-semibold text-white">Hazır Filmler (Sıfır Kayıplı Direkt Oynatma)</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-zinc-300">
+              Buradaki filmler WebRTC sıkıştırması olmadan herkesin bilgisayarında orijinal FPS ve ses kalitesiyle senkronize oynar. Kendi 1.5 GB MP4 dosyanı Cloudflare R2 / Pixeldrain / direkt HTTPS linkine koyup aşağıdan kataloğa ekleyebilirsin.
+            </p>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const title = newMovieTitle.trim();
+              const url = newMovieUrl.trim();
+              if (!title || !/^https?:\/\//i.test(url)) return;
+              const isHls = url.toLowerCase().includes('.m3u8');
+              const item: ReadyMovieItem = {
+                id: `custom-${Date.now()}`,
+                title,
+                subtitle: 'Özel Eklenen Film · Direkt Akış',
+                quality: isHls ? 'HLS · HD' : 'Direkt MP4',
+                sourceType: isHls ? 'hls' : 'mp4',
+                url,
+                custom: true,
+              };
+              const next = [item, ...customMovies];
+              setCustomMovies(next);
+              saveCustomReadyMovies(next);
+              setNewMovieTitle('');
+              setNewMovieUrl('');
+            }}
+            className="space-y-2 rounded-xl border border-white/10 bg-[#090A0F] p-3"
+          >
+            <p className="text-xs font-medium text-zinc-200">Kendi Filmini Hazır Listeye Ekle</p>
+            <input
+              type="text"
+              value={newMovieTitle}
+              onChange={(e) => setNewMovieTitle(e.target.value)}
+              placeholder="Film adı (örn: Prison Break S01E01)"
+              className="w-full rounded-lg border border-white/10 bg-[#12141E] px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#7C5CFF]"
+            />
+            <div className="flex gap-2">
+              <input
+                type="url"
+                value={newMovieUrl}
+                onChange={(e) => setNewMovieUrl(e.target.value)}
+                placeholder="https://.../film.mp4 veya .m3u8"
+                className="flex-1 rounded-lg border border-white/10 bg-[#12141E] px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#7C5CFF]"
+              />
+              <button
+                type="submit"
+                disabled={!newMovieTitle.trim() || !newMovieUrl.trim()}
+                className="rounded-lg bg-[#7C5CFF] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#6D4AF5] disabled:opacity-45"
+              >
+                Ekle
+              </button>
+            </div>
+          </form>
+
+          <div className="space-y-2">
+            {[...customMovies, ...BUILTIN_READY_MOVIES].map((movie) => (
+              <div
+                key={movie.id}
+                className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#090A0F] p-3"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-white">{movie.title}</p>
+                  <p className="truncate text-[10px] text-zinc-400">
+                    {movie.quality} · {movie.subtitle}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={!canControlVideo}
+                    onClick={() =>
+                      onLoadVideo({
+                        sourceType: movie.sourceType,
+                        url: movie.url,
+                        title: movie.title,
+                        isLive: false,
+                      })
+                    }
+                    className="flex items-center gap-1 rounded-lg bg-[#7C5CFF] px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-[#6D4AF5] disabled:opacity-45"
+                  >
+                    <Play className="h-3 w-3" /> Oynat
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canControlVideo}
+                    onClick={() =>
+                      onAddQueue({
+                        sourceType: movie.sourceType,
+                        url: movie.url,
+                        title: movie.title,
+                        isLive: false,
+                      })
+                    }
+                    className="rounded-lg border border-white/10 px-2 py-1.5 text-[10px] text-zinc-300 hover:bg-white/10 disabled:opacity-45"
+                  >
+                    Sıra
+                  </button>
+                  {movie.custom && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = customMovies.filter((m) => m.id !== movie.id);
+                        setCustomMovies(next);
+                        saveCustomReadyMovies(next);
+                      }}
+                      className="rounded-lg p-1.5 text-zinc-500 hover:text-red-400"
+                      title="Listeden Sil"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

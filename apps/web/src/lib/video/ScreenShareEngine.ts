@@ -54,7 +54,7 @@ export class ScreenShareEngine {
   async startSharing(remotePlayerIds: string[]): Promise<MediaStream | null> {
     try {
       const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: { frameRate: { ideal: 30, max: 60 } },
+        video: { frameRate: { ideal: 60, max: 60 } },
         audio: true,
       });
 
@@ -98,7 +98,7 @@ export class ScreenShareEngine {
             chromeMediaSourceId: streamId,
             maxWidth: 1920,
             maxHeight: 1080,
-            maxFrameRate: 30,
+            maxFrameRate: 60,
           },
         },
       } as unknown as MediaStreamConstraints;
@@ -199,8 +199,9 @@ export class ScreenShareEngine {
       if (track.kind === 'video') {
         const params = sender.getParameters();
         params.encodings = params.encodings?.length ? params.encodings : [{}];
-        params.encodings[0].maxBitrate = 4_500_000;
-        params.degradationPreference = 'maintain-resolution';
+        params.encodings[0].maxBitrate = 8_000_000;
+        params.encodings[0].maxFramerate = 60;
+        params.degradationPreference = 'maintain-framerate';
         sender.setParameters(params).catch(() => {});
       }
     }
